@@ -898,7 +898,9 @@ export function evaluateSentence(ex: SentenceExercise, built: string[]): Outcome
 
 export function evaluateMatch(ex: MatchExercise, targetMistakes: number): Outcome {
   const t = ex.pairs.find((p) => p.wordId === ex.wordId)
-  return { correct: targetMistakes === 0, expected: t ? `${t.left} = ${t.right}` : '', quiet: true }
+  // no single target pair (e.g. persons ↔ endings): show every correct pair
+  const expected = t ? `${t.left} = ${t.right}` : ex.pairs.map((p) => `${p.left} = ${p.right}`).join(' · ')
+  return { correct: targetMistakes === 0, expected, quiet: true }
 }
 
 /** Verb forms: every field must match (typo/umlaut rules apply). */
