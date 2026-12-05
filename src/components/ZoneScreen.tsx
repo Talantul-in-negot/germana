@@ -1,11 +1,13 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { ANIMAL_LABEL, Animal, Celebration, Scene, type AnimalMood } from '../art'
 import { sortDecks } from '../core/decks'
 import { useDecks } from '../data/hooks'
+import { useAssistant } from './Assistant'
 import { Bot3D } from './Bot3D'
 import { useKeyboardOpen } from '../lib/keyboard'
 import { zoneForDeck } from '../theme/path'
+import { t } from '../i18n'
 import { MASCOT_NAME, zoneForIndex, type ZoneDef } from '../theme/scenes'
 
 const ZoneContext = createContext<ZoneDef>(zoneForIndex(0))
@@ -40,10 +42,20 @@ export function ZonedScreen({ children }: { children: ReactNode }) {
 export function CornerAnimal({ mood = 'idle' }: { mood?: AnimalMood }) {
   const zone = useZone()
   const keyboard = useKeyboardOpen()
+  const { open, registerCorner } = useAssistant()
+  useEffect(() => registerCorner(), [registerCorner])
   return (
-    <div className="ex-corner" data-testid="corner-animal" data-mood={mood} style={{ visibility: keyboard ? 'hidden' : 'visible' }} aria-hidden="true">
+    <button
+      type="button"
+      className="ex-corner"
+      aria-label={t('assistant.open')}
+      onClick={open}
+      data-testid="corner-animal"
+      data-mood={mood}
+      style={{ visibility: keyboard ? 'hidden' : 'visible' }}
+    >
       <Bot3D mood={mood} fallback={<Animal kind={zone.resident} mood={mood} size={48} />} />
-    </div>
+    </button>
   )
 }
 

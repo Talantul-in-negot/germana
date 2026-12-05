@@ -1,0 +1,169 @@
+/**
+ * The robot's brain: answers questions from the learner's own words and from a few pre-written
+ * app answers. No AI — plain matching, like the Romanian app's assistant.
+ */
+import type { Word } from './types'
+
+export interface AWord {
+  id: string
+  deckId: string
+  deckName: string
+  term: string
+  translations: string[]
+  gender?: string | undefined
+  plural?: string | null | undefined
+  present?: readonly string[] | undefined
+  value?: number | undefined
+  /** index of the matching unit inside its deck */
+  unitIndex: number
+}
+
+export interface Faq {
+  id: string
+  q: string
+  a: string
+  go?: { to: string; label: string }
+}
+
+export type Block =
+  | { kind: 'faq'; faq: Faq }
+  | { kind: 'word'; word: AWord; via?: string }
+  | { kind: 'text'; text: string }
+  | { kind: 'none' }
+
+export function toAWord(w: Word, deckName: string): AWord {
+  return {
+    id: w.id, deckId: w.deckId, deckName, term: w.term, translations: w.translations, gender: w.gender, plural: w.plural,
+    present: w.verb?.present, value: w.value, unitIndex: w.unitIndex,
+  }
+}
+
+/** lower-case, no diacritics, ß→ss, only [a-z0-9 ] */
+export function norm(s: string): string {
+  return s.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+const STOP = new Set(
+  ('ce cum cand cat cate unde care cine este e sunt se spune zice spuneti inseamna insemna in de la pe cu si sau un o al ale ai are am fi nu ma mi imi poti poate pot ' +
+    'germana germane romana romaneste cuvantul cuvant cuvintele forma forme verbul verb articol articolul plural singular traducere tradu arata explica despre mai vreau vrei stiu pentru ca')
+    .split(' '),
+)
+
+const ART = /^(der|die|das)\s+/
+const stripTr = (s: string) => s.replace(/^(a se|a|un|o)\s+/, '')
+
+interface Keys {
+  term: string[]
+  tr: string[]
+  forms: string[]
+}
+function keysOf(w: AWord): Keys {
+  const term = [norm(w.term.replace(ART, '')), norm(w.term)].filter(Boolean)
+  const tr = w.translations.flatMap((x) => [norm(x), norm(stripTr(norm(x)))]).filter(Boolean)
+  const forms = [...(w.present ?? []).map(norm), ...(w.plural ? [norm(w.plural)] : [])].filter(Boolean)
+  return { term: [...new Set(term)], tr: [...new Set(tr)], forms: [...new Set(forms)] }
+}
+
+function scoreWord(keys: Keys, toks: string[], phrase: string): number {
+  let sc = 0
+  for (const k of toks) {
+    if (keys.term.includes(k)) sc += 6
+    else if (keys.tr.includes(k)) sc += 6
+    else if (keys.forms.includes(k)) sc += 4
+    else if (k.length >= 4 && keys.term.some((x) => x.startsWith(k))) sc += 3
+    else if (keys.tr.some((x) => x.split(' ').includes(k))) sc += 3
+    else if (k.length >= 4 && keys.tr.some((x) => x.startsWith(k))) sc += 2
+  }
+  if (phrase && (keys.tr.includes(phrase) || keys.term.includes(phrase))) sc += 10
+  return sc
+}
+
+export const FAQS: Faq[] = [
+  { id: 'learn', q: 'Cum învăț cu aplicația?', a: 'Alege o lecție pe cale și apasă pe o unitate. Lecția te întreabă cuvintele în mai multe feluri: alegi, scrii, potrivești perechi. Exersează puțin în fiecare zi: un cuvânt urcă în nivel doar după răspunsuri corecte în zile diferite.', go: { to: '/', label: 'Mergi pe cale' } },
+  { id: 'crowns', q: 'Cum iau bronz, argint și aur?', a: 'Coroana e pe unitate și depinde de nivelul mediu al cuvintelor ei: bronz la 30%, argint la 60%, aur la 85% din nivelul maxim. Nivelul unui cuvânt crește când răspunzi corect în cel puțin 2 zile diferite, deci aurul se câștigă exersând mai multe zile.', go: { to: '/', label: 'Vezi coroanele pe cale' } },
+  { id: 'progress', q: 'Cum văd ce am învățat?', a: 'Pe pagina „Progres” vezi XP-ul, zilele la rând și cuvintele slabe sau stăpânite.', go: { to: '/progress', label: 'Deschide Progres' } },
+  { id: 'weak', q: 'Cum recapitulez cuvintele greșite?', a: 'Pe cale apasă „Exersează cuvintele slabe”: primești cuvintele la care ai greșit sau pe care nu le-ai mai văzut de mult. „Test lecție” verifică toată lecția odată.', go: { to: '/', label: 'Mergi pe cale' } },
+  { id: 'speed', q: 'Ce e „Viteza numerelor”?', a: 'Un joc rapid la lecția cu numere: apar numere și răspunzi cât poți de repede. Se găsește pe cale, sub numele lecției Zahlen.', go: { to: '/', label: 'Mergi pe cale' } },
+  { id: 'decks', q: 'Cum adaug cuvinte sau lecții?', a: 'La „Pachete” poți importa o listă de cuvinte, poți adăuga cuvinte într-o lecție existentă și poți alege pe ce lecție lucrezi pe cale cu „Folosește pe cale”.', go: { to: '/decks', label: 'Deschide Pachete' } },
+  { id: 'save', q: 'Unde se salvează progresul?', a: 'Pe acest dispozitiv, în browser. Aplicația merge și fără internet. Din „Setări” poți face o copie de siguranță și o poți încărca pe alt telefon.', go: { to: '/settings', label: 'Deschide Setări' } },
+  { id: 'settings', q: 'Cum schimb sunetul sau obiectivul zilnic?', a: 'Din „Setări” poți porni sau opri sunetul, vocea și inimioarele și poți alege obiectivul zilnic de XP.', go: { to: '/settings', label: 'Deschide Setări' } },
+  { id: 'robot', q: 'Ce poți face, robotule?', a: 'Te ajut cu cuvintele tale: scrie „Ce înseamnă Haus?”, „Cum se spune a învăța?” sau „Cum se conjugă gehen?” și îți arăt răspunsul și lecția lui. Răspund doar din lecțiile din aplicație, nu sunt inteligență artificială.' },
+]
+
+const FAQ_MATCH: [string, RegExp][] = [
+  ['crowns', /bronz|argint|\baur\b|coroan|stapan|nivelul|3 stele/],
+  ['progress', /progres|cat am invatat|statistic|streak|zile la rand|\bxp\b/],
+  ['weak', /greseal|cuvinte slabe|recapitul|repet|\btest\b/],
+  ['speed', /viteza|joc rapid|drill/],
+  ['decks', /import|pachet|adaug|lectie noua|lista de cuvinte|folosesc pe cale/],
+  ['save', /salv|backup|copie de sig|se pierde|offline|fara internet/],
+  ['settings', /\bsunet|setari|inimi|vieti|obiectiv|voce/],
+  ['robot', /robot|cine esti|ce poti|ce stii|ajutor/],
+  ['learn', /cum (invat|incep|folosesc)|cum merge|cum se joaca/],
+]
+
+export const TIPS = [
+  'Exersează 5 minute în fiecare zi: e mai bun decât o oră o dată pe săptămână.',
+  'Spune cuvântul cu voce tare când îl scrii. Apasă și pe difuzor ca să-l auzi.',
+  'La substantive învață mereu articolul împreună cu cuvântul: der, die sau das.',
+  'La verbe, terminațiile se repetă: -e, -st, -t, -en, -t, -en. Învață-le ca pe un cântec.',
+  'Dacă greșești, nu e nimic: cuvintele grele revin mai des până le știi.',
+]
+
+export interface AssistantContext {
+  /** the lesson the learner is looking at / working on, if any */
+  deckId?: string | undefined
+}
+
+export function answer(question: string, words: readonly AWord[], tipIndex = 0): Block[] {
+  const n = norm(question)
+  if (!n) return []
+  if (question.trim().startsWith('💡')) return [{ kind: 'text', text: TIPS[tipIndex % TIPS.length] as string }]
+
+  const out: Block[] = []
+  const toks = n.split(' ').filter((w) => w.length > 1 && !STOP.has(w))
+  const phrase = toks.join(' ')
+
+  // exact number question: "cât e 21", "21"
+  const num = /\b(\d{1,2})\b/.exec(n)
+  const wantsConj = /conjug|persoan|prezent|forme/.test(n)
+
+  const hits = words
+    .map((w) => ({ w, sc: (num && w.value === Number(num[1]) ? 12 : 0) + (toks.length ? scoreWord(keysOf(w), toks, phrase) : 0) }))
+    .filter((x) => x.sc >= 3)
+    .sort((a, b) => b.sc - a.sc)
+  const top = hits[0]?.sc ?? 0
+
+  const faqId = FAQ_MATCH.find(([, re]) => re.test(n))?.[0]
+  const faq = faqId ? FAQS.find((f) => f.id === faqId) : undefined
+  if (faq && top < 9) out.push({ kind: 'faq', faq })
+
+  if (hits.length > 0 && !(faq && top < 9)) {
+    // keep the strong matches only (dedupe same term in different decks)
+    const seen = new Set<string>()
+    for (const h of hits) {
+      if (h.sc < top * 0.6 || out.length >= 3) continue
+      const key = norm(h.w.term)
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push({ kind: 'word', word: h.w, ...(wantsConj ? { via: 'conj' } : {}) })
+    }
+  }
+  if (out.length === 0) out.push({ kind: 'none' })
+  return out
+}
+
+/** Suggestion chips: app basics plus a word question from the current lesson. */
+export function suggestions(words: readonly AWord[], deckId: string | undefined): string[] {
+  const inDeck = deckId ? words.filter((w) => w.deckId === deckId) : []
+  const pool = inDeck.length ? inDeck : words
+  const list: string[] = []
+  const noun = pool.find((w) => w.gender)
+  const verb = pool.find((w) => w.present && w.present.length === 6)
+  const any = pool.find((w) => !w.gender && !w.present) ?? pool[0]
+  if (any) list.push(`Ce înseamnă ${any.term.replace(ART, '')}?`)
+  else if (noun) list.push(`Ce înseamnă ${noun.term.replace(ART, '')}?`)
+  if (verb) list.push(`Cum se conjugă ${verb.term}?`)
+  list.push('Cum iau bronz, argint și aur?', 'Cum învăț cu aplicația?', '💡 Un sfat')
+  return [...new Set(list)].slice(0, 5)
+}

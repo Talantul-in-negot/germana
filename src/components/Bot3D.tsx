@@ -12,6 +12,7 @@ interface BotHandle {
   el: HTMLCanvasElement
   setMood: (m: BotMood) => void
   hop: (t: number) => void
+  look: (x: number, y: number) => void
   tick: (t: number) => void
   dispose: () => void
 }
@@ -86,6 +87,8 @@ async function makeBot(w: number, h: number): Promise<BotHandle | null> {
 
   let mood: BotMood = 'ok'
   let hopAt = -9
+  let lookX = 0
+  let lookY = 0
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
   const self: BotHandle = {
     el: ren.domElement,
@@ -99,16 +102,25 @@ async function makeBot(w: number, h: number): Promise<BotHandle | null> {
     hop(t) {
       hopAt = t
     },
+    look(x, y) {
+      lookX = x
+      lookY = y
+    },
     tick(t) {
       const a = still ? 0 : 1
       const dt = t - hopAt
       const hop = dt < 0.6 ? Math.sin((dt / 0.6) * Math.PI) * 0.35 : 0
       const cheer = mood === 'happy' && dt < 2.2 ? (dt / 2.2) * Math.PI * 2 : 0
       g.position.y = a * (Math.sin(t * 1.8) * 0.07 + hop)
-      g.rotation.y = a * Math.sin(t * 0.6) * 0.2 + cheer * a
+      g.rotation.y = a * (Math.sin(t * 0.6) * 0.2 + lookX * 0.75) + cheer * a
+      head.rotation.x = a * lookY * 0.5
       head.rotation.z = a * (mood === 'worry' ? Math.sin(t * 1.3) * 0.08 : Math.sin(t * 0.9) * 0.04)
       const blink = t % 4.3 < 0.13 ? 0.15 : 1
-      for (const e of eyes) e.scale.y = 0.17 * blink
+      eyes.forEach((e, i) => {
+        e.scale.y = 0.17 * blink
+        e.position.x = (i ? 0.3 : -0.3) + a * lookX * 0.1
+        e.position.y = 0.08 - a * lookY * 0.08
+      })
       arms.forEach((arm, i) => {
         arm.rotation.z = a * (mood === 'happy' && dt < 2.2 ? (i ? -1 : 1) * Math.sin(t * 9) * 0.6 : Math.sin(t * 1.8 + i) * 0.15)
       })
@@ -163,6 +175,22 @@ export function Bot3D({ mood, w = 48, h = 53, fallback }: { mood: AnimalMood; w?
       bot.current = null
     }
   }, [w, h])
+
+  // the eyes and head follow the finger / mouse
+  useEffect(() => {
+    const aim = (e: PointerEvent) => {
+      const b = bot.current
+      const r = host.current?.getBoundingClientRect()
+      if (!b || !r || r.width === 0) return
+      b.look(Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / 350)), Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / 300)))
+    }
+    window.addEventListener('pointermove', aim, { passive: true })
+    window.addEventListener('pointerdown', aim, { passive: true })
+    return () => {
+      window.removeEventListener('pointermove', aim)
+      window.removeEventListener('pointerdown', aim)
+    }
+  }, [])
 
   useEffect(() => {
     const b = bot.current
