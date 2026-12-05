@@ -11,7 +11,7 @@ const wordsOf = (text: string): Word[] =>
 
 describe('shipped seed lessons', () => {
   it('contain only the supplied words, without example sentences', () => {
-    const counts: Record<string, number> = { wfragen: 8, zahlen: 41, wochentage: 7, monate: 12, familie2: 16, verben: 10 }
+    const counts: Record<string, number> = { wfragen: 8, zahlen: 41, wochentage: 7, monate: 12, familie2: 16, verben: 13 }
     expect(GERMAN_SEEDS.map((s) => s.key).sort()).toEqual(Object.keys(counts).sort())
     for (const s of GERMAN_SEEDS) {
       const ws = wordsOf(s.text)

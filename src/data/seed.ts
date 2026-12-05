@@ -82,7 +82,7 @@ der Cousin, -s ; vărul ; ; ; verwandte
 die Cousine, -n ; vara ; ; ; verwandte`
 
 export const VERBEN_DECK_NAME = 'Lektion 6 – Verben (Präsens)'
-export const VERBEN_TEXT = `sein ; a fi ; P: bin, bist, ist, sind, seid, sind ; ; Sein und Haben
+const VERBEN_BASE_TEXT = `sein ; a fi ; P: bin, bist, ist, sind, seid, sind ; ; Sein und Haben
 haben ; a avea ; P: habe, hast, hat, haben, habt, haben ; ; Sein und Haben
 lernen ; a învăța ; P: lerne, lernst, lernt, lernen, lernt, lernen ; ; Regelmäßige Verben
 wohnen ; a locui ; P: wohne, wohnst, wohnt, wohnen, wohnt, wohnen ; ; Regelmäßige Verben
@@ -92,6 +92,14 @@ kommen ; a veni ; P: komme, kommst, kommt, kommen, kommt, kommen ; ; Regelmäßi
 gehen ; a merge ; P: gehe, gehst, geht, gehen, geht, gehen ; ; Regelmäßige Verben
 fragen ; a întreba ; P: frage, fragst, fragt, fragen, fragt, fragen ; ; Regelmäßige Verben
 schreiben ; a scrie ; P: schreibe, schreibst, schreibt, schreiben, schreibt, schreiben ; ; Regelmäßige Verben`
+
+/** Hausaufgabe: stems ending in -t/-d take an extra -e- (du arbeitest, er findet, ihr startet). */
+export const VERBEN_EXTRA_TEXT = `arbeiten ; a lucra ; P: arbeite, arbeitest, arbeitet, arbeiten, arbeitet, arbeiten ; ; Verben mit -e-
+starten ; a porni|a începe ; P: starte, startest, startet, starten, startet, starten ; ; Verben mit -e-
+finden ; a găsi ; P: finde, findest, findet, finden, findet, finden ; ; Verben mit -e-`
+
+export const VERBEN_TEXT = `${VERBEN_BASE_TEXT}
+${VERBEN_EXTRA_TEXT}`
 
 export const GERMAN_SEEDS: SeedLesson[] = [
   { key: 'wfragen', name: WFRAGEN_DECK_NAME, text: WFRAGEN_TEXT, lesson: 2 },

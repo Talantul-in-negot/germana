@@ -22,7 +22,7 @@ describe('repo', () => {
     const decks = await db.decks.toArray()
     expect(decks.every((d) => d.course === 'Menschen A1' && d.cefr === 'A1' && d.l2 === 'German')).toBe(true)
     const words = await db.words.toArray()
-    expect(words).toHaveLength(7 + 8 + 12 + 16 + 10 + 41)
+    expect(words).toHaveLength(7 + 8 + 12 + 16 + 13 + 41)
     expect(words.every((w) => !w.example)).toBe(true)
     expect(decks.some((d) => d.name.includes('Erste'))).toBe(false)
     const zahlen = decks.find((d) => d.name.includes('Zahlen'))!
@@ -32,6 +32,22 @@ describe('repo', () => {
     const mutter = words.find((w) => w.term === 'die Mutter')!
     expect(mutter).toMatchObject({ type: 'noun', gender: 'die', plural: 'Mütter' })
     expect(await getMeta('activeProfileId')).toBeTruthy()
+  })
+
+  it('ensureSeed tops up the Verben deck of an older install with arbeiten/starten/finden, once', async () => {
+    await ensureSeed()
+    const deck = (await db.decks.toArray()).find((d) => d.name.includes('Verben'))!
+    const extra = (await db.words.where('deckId').equals(deck.id).toArray()).filter((w) => ['arbeiten', 'starten', 'finden'].includes(w.term))
+    expect(extra).toHaveLength(3)
+    await db.words.bulkDelete(extra.map((w) => w.id))
+    await db.meta.delete('seed:de:verben-extra')
+    await ensureSeed()
+    await ensureSeed()
+    const terms = (await db.words.where('deckId').equals(deck.id).toArray()).map((w) => w.term)
+    expect(terms).toHaveLength(13)
+    expect(terms).toEqual(expect.arrayContaining(['arbeiten', 'starten', 'finden']))
+    const fin = (await db.words.where('deckId').equals(deck.id).toArray()).find((w) => w.term === 'finden')!
+    expect(fin.verb?.present).toEqual(['finde', 'findest', 'findet', 'finden', 'findet', 'finden'])
   })
 
   it('50 imported words -> 5 units; add/delete reindexes', async () => {

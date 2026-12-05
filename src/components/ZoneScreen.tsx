@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { ANIMAL_LABEL, Animal, Celebration, Scene, type AnimalMood } from '../art'
 import { sortDecks } from '../core/decks'
 import { useDecks } from '../data/hooks'
+import { Bot3D } from './Bot3D'
 import { useKeyboardOpen } from '../lib/keyboard'
 import { zoneForDeck } from '../theme/path'
 import { MASCOT_NAME, zoneForIndex, type ZoneDef } from '../theme/scenes'
@@ -41,7 +42,7 @@ export function CornerAnimal({ mood = 'idle' }: { mood?: AnimalMood }) {
   const keyboard = useKeyboardOpen()
   return (
     <div className="ex-corner" data-testid="corner-animal" data-mood={mood} style={{ visibility: keyboard ? 'hidden' : 'visible' }} aria-hidden="true">
-      <Animal kind={zone.resident} mood={mood} size={48} />
+      <Bot3D mood={mood} fallback={<Animal kind={zone.resident} mood={mood} size={48} />} />
     </div>
   )
 }

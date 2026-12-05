@@ -5,7 +5,7 @@ import { newProgress } from '../core/srs'
 import { assignUnitsFor } from '../core/units'
 import type { Cefr, Deck, Profile, ProfileSettings, TestResult, Word, WordProgress } from '../core/types'
 import { db } from './db'
-import { COURSE, GERMAN_SEEDS } from './seed'
+import { COURSE, GERMAN_SEEDS, VERBEN_DECK_NAME, VERBEN_EXTRA_TEXT } from './seed'
 
 export const DEFAULT_SETTINGS: ProfileSettings = { ttsVoice: null, ttsRate: 0.9, sound: true, hearts: false, speaking: false, genderColors: true }
 export const AVATARS = ['🦊', '🐼', '🐯', '🐸', '🦄', '🐙', '🦉', '🐧', '🐝', '🦖']
@@ -208,6 +208,16 @@ export async function ensureSeed(): Promise<void> {
       const items = parseWordList(seed.text).rows.filter((r) => r.valid).map(rowToInput)
       await createDeck(seed.name, items, { course: COURSE, cefr: 'A1', lesson: seed.lesson })
       await setMeta(key, true)
+    }
+    // top-up: verbs added after the first release (existing installs already have the deck)
+    if (!(await getMeta<boolean>('seed:de:verben-extra'))) {
+      const deck = await db.decks.filter((d) => d.name === VERBEN_DECK_NAME).first()
+      if (deck) {
+        const have = new Set((await db.words.where('deckId').equals(deck.id).toArray()).map((w) => w.term))
+        const missing = parseWordList(VERBEN_EXTRA_TEXT).rows.filter((r) => r.valid).map(rowToInput).filter((it) => !have.has(it.term))
+        if (missing.length > 0) await addWords(deck.id, missing)
+      }
+      await setMeta('seed:de:verben-extra', true)
     }
     if (!(await getMeta<number>('installedAt'))) await setMeta('installedAt', Date.now())
     await setMeta('seeded', true)
