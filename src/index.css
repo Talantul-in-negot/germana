@@ -85,6 +85,10 @@ body {
 .mascot { right: 0.5rem; bottom: calc(5rem + env(safe-area-inset-bottom)); }
 body.rb-home .mascot { bottom: calc(12.5rem + env(safe-area-inset-bottom)); }
 body.rb-kb .mascot, body.rb-corner .mascot { display: none; }
+/* Fereastra stă deasupra robotului (să nu-l acopere); fără robot plutitor coboară la marginea de jos. */
+.helper-pop { bottom: calc(5rem + 84px + env(safe-area-inset-bottom)); max-height: min(66vh, calc(100dvh - 5rem - 84px - 1rem - env(safe-area-inset-bottom))); }
+body.rb-home .helper-pop { bottom: calc(12.5rem + 84px + env(safe-area-inset-bottom)); max-height: min(66vh, calc(100dvh - 12.5rem - 84px - 1rem - env(safe-area-inset-bottom))); }
+body.rb-corner .helper-pop, body.rb-kb .helper-pop { bottom: calc(1rem + env(safe-area-inset-bottom)); max-height: min(66vh, calc(100dvh - 2rem)); }
 .rb-conj { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; margin: 0.3rem 0 0.5rem; padding: 0; list-style: none; font-size: 0.9rem; }
 /* A full-height rounded white panel for centred / scrolling screens (result, intro, menu). */
 .screen-panel { margin: 0.75rem auto; width: calc(100% - 1.5rem); height: calc(100% - 1.5rem); max-width: 32rem; }
