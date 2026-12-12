@@ -14,6 +14,7 @@ export const ro = {
   'assistant.placeholder': 'Scrie o întrebare, ex: Ce înseamnă Haus?',
   'assistant.ask': 'Întreabă',
   'assistant.none': 'Nu am găsit un răspuns.',
+  'assistant.maybe': 'Voiai să spui:',
   'assistant.noneHelp': 'Încearcă un singur cuvânt din lecții, de exemplu „Haus”, „gehen” sau „21”. Sau întreabă cum înveți cu aplicația.',
   'assistant.note': 'Răspunsurile vin din cuvintele din aplicație. Nu e inteligență artificială.',
   'assistant.goLesson': 'Du-mă la lecție',

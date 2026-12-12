@@ -39,6 +39,14 @@ export default defineConfig({
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        // motorul comun al robotelului (încărcat doar când o căutare nu găsește nimic): odată adus, merge și offline
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname === '/shared/robotel.v2.js',
+            handler: 'StaleWhileRevalidate',
+            options: { cacheName: 'robotel-comun', expiration: { maxEntries: 2 } },
+          },
+        ],
       },
     }),
   ],

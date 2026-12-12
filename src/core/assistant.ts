@@ -30,6 +30,8 @@ export type Block =
   | { kind: 'word'; word: AWord; via?: string }
   | { kind: 'text'; text: string }
   | { kind: 'none' }
+  /** nu s-a găsit nimic, dar sunt cuvinte apropiate („Voiai să spui…?”) */
+  | { kind: 'maybe'; suggestions: string[] }
 
 export function toAWord(w: Word, deckName: string): AWord {
   return {
@@ -151,6 +153,19 @@ export function answer(question: string, words: readonly AWord[], tipIndex = 0):
   }
   if (out.length === 0) out.push({ kind: 'none' })
   return out
+}
+
+/** Cele mai apropiate cuvinte din lecții de ce a scris elevul (greșeli de scriere), cu ajutorul motorului comun. */
+export function didYouMean(question: string, words: readonly AWord[], engine: { apropiate(cand: { label: string; n: string }[], query: string, max?: number): string[] }, max = 3): string[] {
+  const query = norm(question).split(' ').filter((w) => w.length > 1 && !STOP.has(w)).join(' ')
+  if (!query) return []
+  const cand = new Map<string, { label: string; n: string }>()
+  for (const w of words) {
+    // termenul fără articol și traducerile fără „a”/„un”/„o” (ca în căutarea normală)
+    const forms: [string, string][] = [[w.term.replace(ART, ''), norm(w.term.replace(ART, ''))], ...w.translations.map((x): [string, string] => [x, norm(stripTr(norm(x)))])]
+    for (const [label, n] of forms) if (n && !cand.has(n)) cand.set(n, { label, n })
+  }
+  return engine.apropiate([...cand.values()], query, max)
 }
 
 /** Suggestion chips: app basics plus a word question from the current lesson. */

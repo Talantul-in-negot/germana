@@ -7,12 +7,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Animal } from '../art'
 import { PERSONS } from '../core/conjugation'
-import { answer, suggestions, toAWord, type AWord, type Block } from '../core/assistant'
+import { answer, didYouMean, suggestions, toAWord, type AWord, type Block } from '../core/assistant'
 import { db } from '../data/db'
 import { useMeta } from '../data/hooks'
 import { setMeta } from '../data/repo'
 import { t } from '../i18n'
 import { useKeyboardOpen } from '../lib/keyboard'
+import { loadEngine } from '../lib/robotelComun'
 import { Bot3D } from './Bot3D'
 
 interface Api {
@@ -88,6 +89,7 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
   const [blocks, setBlocks] = useState<Block[]>([])
   const tip = useRef(Math.floor(Math.random() * 5))
   const input = useRef<HTMLInputElement>(null)
+  const latest = useRef('')
   const chips = useMemo(() => suggestions(words, deckId), [words, deckId])
 
   useEffect(() => {
@@ -104,7 +106,17 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
     if (!s) return
     setQ(s)
     setAsked(s)
-    setBlocks(answer(s, words, s.startsWith('💡') ? tip.current++ : 0))
+    const out = answer(s, words, s.startsWith('💡') ? tip.current++ : 0)
+    setBlocks(out)
+    latest.current = s
+    // nimic găsit: poate e o greșeală de scriere; motorul comun propune cuvinte apropiate
+    if (out.length === 1 && out[0]!.kind === 'none') {
+      void loadEngine().then((engine) => {
+        if (!engine || latest.current !== s) return
+        const suggestions = didYouMean(s, words, engine)
+        if (suggestions.length) setBlocks([{ kind: 'maybe', suggestions }])
+      })
+    }
   }
   const goLesson = (w: AWord) => void setMeta('activeDeckId', w.deckId).then(() => { onClose(); nav('/') })
   const goVerb = (w: AWord) => { onClose(); nav(`/conj/${w.deckId}/${w.id}`) }
@@ -134,7 +146,7 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
         </form>
         <div className="min-h-0 flex-1 overflow-y-auto" aria-live="polite" data-testid="assistant-out">
           {asked && <p className="mb-2 text-sm font-bold text-slate-500">{asked}</p>}
-          {blocks.map((b, i) => <BlockView key={i} block={b} goLesson={goLesson} goVerb={goVerb} goTo={goTo} />)}
+          {blocks.map((b, i) => <BlockView key={i} block={b} goLesson={goLesson} goVerb={goVerb} goTo={goTo} ask={ask} />)}
         </div>
         <p className="mt-2 text-xs text-slate-500">{t('assistant.note')}</p>
       </div>
@@ -142,7 +154,19 @@ function AssistantPanel({ onClose }: { onClose: () => void }) {
   )
 }
 
-function BlockView({ block, goLesson, goVerb, goTo }: { block: Block; goLesson: (w: AWord) => void; goVerb: (w: AWord) => void; goTo: (to: string) => void }) {
+function BlockView({ block, goLesson, goVerb, goTo, ask }: { block: Block; goLesson: (w: AWord) => void; goVerb: (w: AWord) => void; goTo: (to: string) => void; ask: (text: string) => void }) {
+  if (block.kind === 'maybe') {
+    return (
+      <div className="card mb-2" data-testid="assistant-maybe">
+        <p className="mb-2 font-black">{t('assistant.maybe')}</p>
+        <div className="flex flex-wrap gap-2">
+          {block.suggestions.map((x) => (
+            <button key={x} type="button" className="rounded-full border-2 border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-700" onClick={() => ask(x)}>{x}</button>
+          ))}
+        </div>
+      </div>
+    )
+  }
   if (block.kind === 'text') return <div className="card mb-2"><p className="font-bold">{block.text}</p></div>
   if (block.kind === 'none') {
     return (
