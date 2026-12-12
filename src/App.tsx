@@ -1,7 +1,6 @@
 import { MotionConfig } from 'framer-motion'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { AssistantProvider } from './components/Assistant'
 import Layout from './components/Layout'
 import Splash from './components/Splash'
 import { ZonedScreen } from './components/ZoneScreen'
@@ -39,7 +38,6 @@ export default function App() {
     <MotionConfig reducedMotion="user">
     <HashRouter>
       <ProfileProvider>
-        <AssistantProvider>
         <Routes>
           {DevScenes && <Route path="/dev/scenes" element={<Suspense fallback={null}><DevScenes /></Suspense>} />}
           <Route path="/lesson/:deckId" element={<ZonedScreen><KeyedLesson /></ZonedScreen>} />
@@ -59,7 +57,6 @@ export default function App() {
             <Route path="install" element={<Install />} />
           </Route>
         </Routes>
-        </AssistantProvider>
       </ProfileProvider>
     </HashRouter>
     </MotionConfig>

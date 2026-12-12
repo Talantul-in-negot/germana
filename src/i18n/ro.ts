@@ -12,7 +12,7 @@ export const ro = {
   'assistant.title': 'Întreabă-mă',
   'assistant.subtitle': 'Răspund din lecțiile tale.',
   'assistant.placeholder': 'Scrie o întrebare, ex: Ce înseamnă Haus?',
-  'assistant.ask': 'Întreabă',
+  'assistant.greet': 'Salut! Întreabă-mă un cuvânt din lecții sau cum folosești aplicația.',
   'assistant.none': 'Nu am găsit un răspuns.',
   'assistant.maybe': 'Voiai să spui:',
   'assistant.noneHelp': 'Încearcă un singur cuvânt din lecții, de exemplu „Haus”, „gehen” sau „21”. Sau întreabă cum înveți cu aplicația.',

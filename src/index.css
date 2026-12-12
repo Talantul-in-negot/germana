@@ -81,6 +81,11 @@ body {
   border-radius: 9999px; background: rgb(255 255 255 / 0.9); box-shadow: var(--shadow-soft);
 }
 .ex-corner { width: 3rem; height: 3rem; flex-shrink: 0; }
+/* Robotul comun (shared/robotel.v2.js): pe Acasă stă deasupra cardurilor; dispare cu tastatura deschisă sau când ecranul are propriul animal. */
+.mascot { right: 0.5rem; bottom: calc(5rem + env(safe-area-inset-bottom)); }
+body.rb-home .mascot { bottom: calc(12.5rem + env(safe-area-inset-bottom)); }
+body.rb-kb .mascot, body.rb-corner .mascot { display: none; }
+.rb-conj { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; margin: 0.3rem 0 0.5rem; padding: 0; list-style: none; font-size: 0.9rem; }
 /* A full-height rounded white panel for centred / scrolling screens (result, intro, menu). */
 .screen-panel { margin: 0.75rem auto; width: calc(100% - 1.5rem); height: calc(100% - 1.5rem); max-width: 32rem; }
 

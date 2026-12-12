@@ -1,6 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { didYouMean, type AWord } from '../src/core/assistant'
-import { loadEngine } from '../src/lib/robotelComun'
 
 const w = (o: Partial<AWord> & Pick<AWord, 'term' | 'translations'>): AWord => ({ id: o.term, deckId: 'd1', deckName: 'Lektion', unitIndex: 0, ...o })
 const WORDS: AWord[] = [
@@ -26,21 +25,5 @@ describe('didYouMean', () => {
     const apropiate = vi.fn(() => ['Haus'])
     expect(didYouMean('ce înseamnă?', WORDS, { apropiate })).toEqual([])
     expect(apropiate).not.toHaveBeenCalled()
-  })
-})
-
-describe('loadEngine', () => {
-  const g = globalThis as { Robotel?: unknown }
-  afterEach(() => {
-    delete g.Robotel
-  })
-
-  it('returns the engine when it is already on the page', async () => {
-    g.Robotel = { apropiate: () => [] }
-    expect(await loadEngine()).toBe(g.Robotel)
-  })
-
-  it('gives up quietly when there is no page to load a script into', async () => {
-    expect(await loadEngine()).toBeUndefined()
   })
 })

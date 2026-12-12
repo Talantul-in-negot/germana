@@ -3,8 +3,7 @@ import { useParams } from 'react-router-dom'
 import { ANIMAL_LABEL, Animal, Celebration, Scene, type AnimalMood } from '../art'
 import { sortDecks } from '../core/decks'
 import { useDecks } from '../data/hooks'
-import { useAssistant } from './Assistant'
-import { Bot3D } from './Bot3D'
+import { registerCorner, robotOpen } from '../lib/robotelInit'
 import { useKeyboardOpen } from '../lib/keyboard'
 import { zoneForDeck } from '../theme/path'
 import { t } from '../i18n'
@@ -42,19 +41,18 @@ export function ZonedScreen({ children }: { children: ReactNode }) {
 export function CornerAnimal({ mood = 'idle' }: { mood?: AnimalMood }) {
   const zone = useZone()
   const keyboard = useKeyboardOpen()
-  const { open, registerCorner } = useAssistant()
-  useEffect(() => registerCorner(), [registerCorner])
+  useEffect(() => registerCorner(), [])
   return (
     <button
       type="button"
       className="ex-corner"
       aria-label={t('assistant.open')}
-      onClick={open}
+      onClick={robotOpen}
       data-testid="corner-animal"
       data-mood={mood}
       style={{ visibility: keyboard ? 'hidden' : 'visible' }}
     >
-      <Bot3D mood={mood} fallback={<Animal kind={zone.resident} mood={mood} size={48} />} />
+      <Animal kind={zone.resident} mood={mood} size={48} />
     </button>
   )
 }

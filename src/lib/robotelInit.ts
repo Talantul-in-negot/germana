@@ -1,0 +1,137 @@
+import { liveQuery } from 'dexie'
+import { PERSONS } from '../core/conjugation'
+import { answer, didYouMean, suggestions, toAWord, type AWord, type Block } from '../core/assistant'
+import { db } from '../data/db'
+import { setMeta } from '../data/repo'
+import { t } from '../i18n'
+import { isKeyboardOpen } from './keyboard'
+
+/**
+ * Asistentul „Întreabă-mă”: robotul comun (shared/robotel.v2.js, același ca în celelalte aplicații).
+ * Motorul face robotul 3D, fereastra, sugestiile, salutul și reacțiile; aplicația îi dă doar răspunsurile,
+ * din `core/assistant.ts` (cuvintele din lecții, conjugări, numere, întrebări despre aplicație).
+ * Fără motor (prima pornire fără internet) aplicația merge la fel, doar fără asistent.
+ */
+
+interface Motor {
+  h(tag: string, attrs?: Record<string, unknown>, ...kids: unknown[]): HTMLElement
+  init(cfg: Record<string, unknown>): void
+  open(): void
+  close(): void
+  ask(q: string): void
+  apropiate(cand: { label: string; n: string }[], query: string, max?: number): string[]
+}
+
+const motor = () => (globalThis as { Robotel?: Motor }).Robotel
+const DECK_ROUTE = /^\/(?:lesson|test|drill|conj|decks)\/([^/]+)/
+const path = () => window.location.hash.replace(/^#/, '') || '/' // HashRouter
+
+let words: AWord[] = []
+let activeDeck: string | undefined
+let tip = Math.floor(Math.random() * 5)
+let corners = 0
+let started = false
+
+/** Deschide asistentul (animalul din colțul exercițiilor). */
+export const robotOpen = () => motor()?.open()
+
+/** Un ecran cu propriul animal în colț înregistrează aici; robotul plutitor se dă la o parte cât timp există. */
+export function registerCorner(): () => void {
+  corners++
+  document.body.classList.add('rb-corner')
+  return () => {
+    corners--
+    if (corners <= 0) document.body.classList.remove('rb-corner')
+  }
+}
+
+function syncBody() {
+  document.body.classList.toggle('rb-home', path() === '/')
+  const vv = window.visualViewport
+  document.body.classList.toggle('rb-kb', !!vv && isKeyboardOpen(vv.height, window.innerHeight))
+}
+
+// cuvintele și lecția activă, ținute la zi din baza de date (răspunsul motorului e sincron)
+function watchData() {
+  liveQuery(async () => {
+    const [decks, rows] = await Promise.all([db.decks.toArray(), db.words.toArray()])
+    const names = new Map(decks.map((d) => [d.id, d.name]))
+    return rows.map((w) => toAWord(w, names.get(w.deckId) ?? ''))
+  }).subscribe({ next: (r) => (words = r), error: () => undefined })
+  liveQuery(() => db.meta.get('activeDeckId')).subscribe({ next: (m) => (activeDeck = m?.value as string | undefined), error: () => undefined })
+}
+
+// motorul și three.js ajung în cache odată cu primul drum prin service worker: robotul merge apoi și fără internet
+function warmCache() {
+  const src = document.querySelector<HTMLScriptElement>('script[src*="robotel.v2.js"]')?.src
+  const sw = navigator.serviceWorker
+  if (!src || !sw) return
+  const fetchBoth = () => void Promise.all([fetch(src), fetch(src.replace(/[^/]*$/, '') + 'vendor/three.r128.min.js')]).catch(() => undefined)
+  // la prima vizită pagina nu e încă controlată de service worker: cererile trebuie să treacă prin el ca să intre în cache
+  void sw.ready.then(() => (sw.controller ? fetchBoth() : sw.addEventListener('controllerchange', fetchBoth, { once: true })))
+}
+
+function nodes(R: Motor, blocks: Block[]): HTMLElement[] {
+  const { h } = R
+  const go = (to: string) => {
+    R.close()
+    window.location.hash = '#' + to
+  }
+  return blocks.map((b) => {
+    if (b.kind === 'text') return h('div', { class: 'helper-card' }, h('p', {}, h('b', {}, b.text)))
+    if (b.kind === 'none') {
+      return h('div', { class: 'helper-card' }, h('p', {}, h('b', {}, t('assistant.none'))), h('p', {}, t('assistant.noneHelp')))
+    }
+    if (b.kind === 'maybe') {
+      return h('div', { class: 'helper-card' }, h('p', {}, t('assistant.maybe')),
+        ...b.suggestions.map((x) => h('button', { type: 'button', class: 'askq', onclick: () => R.ask(x) }, x)))
+    }
+    if (b.kind === 'faq') {
+      const { faq } = b
+      return h('div', { class: 'helper-card' }, h('p', {}, h('b', {}, faq.q)), h('p', {}, faq.a),
+        faq.go ? h('button', { type: 'button', class: 'btn sec', onclick: () => go(faq.go!.to) }, faq.go.label) : null)
+    }
+    const w = b.word
+    const isVerb = !!w.present && w.present.length === 6
+    return h('div', { class: 'helper-card' },
+      h('p', { class: 'helper-kind' }, w.deckName),
+      h('p', {}, h('b', {}, w.term)),
+      h('p', {}, w.translations.join(' | ')),
+      w.plural ? h('p', {}, `Plural: ${w.plural}`) : null,
+      isVerb ? h('ul', { class: 'rb-conj' }, ...PERSONS.map((p, i) => h('li', {}, `${p} `, h('b', {}, w.present![i])))) : null,
+      h('button', { type: 'button', class: 'btn', onclick: () => void setMeta('activeDeckId', w.deckId).then(() => go('/')) }, t('assistant.goLesson')),
+      isVerb ? h('button', { type: 'button', class: 'btn sec', onclick: () => go(`/conj/${w.deckId}/${w.id}`) }, t('assistant.practiseVerb')) : null)
+  })
+}
+
+export function startRobotel(): void {
+  const R = motor()
+  if (!R || started) return
+  started = true
+  watchData()
+  syncBody()
+  window.addEventListener('hashchange', syncBody)
+  window.visualViewport?.addEventListener('resize', syncBody)
+  warmCache()
+
+  R.init({
+    titlu: t('assistant.title'),
+    subtitlu: t('assistant.subtitle'),
+    placeholder: t('assistant.placeholder'),
+    nota: t('assistant.note'),
+    salut: t('assistant.greet'),
+    sugestii: () => suggestions(words, DECK_ROUTE.exec(path())?.[1] ?? activeDeck),
+    raspunde: (q: string) => {
+      let blocks = answer(q, words, q.startsWith('💡') ? tip++ : 0)
+      if (!blocks.length) return null
+      let gasit = blocks.every((b) => b.kind !== 'none')
+      if (!gasit) {
+        // nimic găsit: poate e o greșeală de scriere; motorul propune cuvinte apropiate
+        const maybe = didYouMean(q, words, R)
+        if (maybe.length) blocks = [{ kind: 'maybe', suggestions: maybe }]
+        gasit = false
+      }
+      return { noduri: nodes(R, blocks), gasit }
+    },
+  })
+}
