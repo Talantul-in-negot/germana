@@ -16,6 +16,7 @@ import { isKeyboardOpen } from './keyboard'
 interface Motor {
   h(tag: string, attrs?: Record<string, unknown>, ...kids: unknown[]): HTMLElement
   init(cfg: Record<string, unknown>): void
+  titlu(text: string | null): void
   open(): void
   close(): void
   ask(q: string): void
@@ -133,5 +134,15 @@ export function startRobotel(): void {
       }
       return { noduri: nodes(R, blocks), gasit }
     },
+  })
+
+  // „Salut [nume]!” în titlul ferestrei, după profilul activ (profilul implicit „Elev” nu e un nume)
+  liveQuery(async () => {
+    const [profiles, active] = await Promise.all([db.profiles.toArray(), db.meta.get('activeProfileId')])
+    const sorted = profiles.sort((a, b) => a.createdAt - b.createdAt)
+    return (sorted.find((p) => p.id === active?.value) ?? sorted[0])?.name
+  }).subscribe({
+    next: (name) => R.titlu(name && name !== 'Elev' ? `Salut ${name}!` : null),
+    error: () => undefined,
   })
 }
