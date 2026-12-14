@@ -5,6 +5,7 @@ import { db } from '../data/db'
 import { setMeta } from '../data/repo'
 import { t } from '../i18n'
 import { isKeyboardOpen } from './keyboard'
+import { statPornire } from './statistici'
 
 /**
  * Asistentul „Întreabă-mă”: robotul comun (shared/robotel.v2.js, același ca în celelalte aplicații).
@@ -115,6 +116,7 @@ export function startRobotel(): void {
   window.visualViewport?.addEventListener('resize', syncBody)
   warmCache()
 
+  statPornire()
   R.init({
     titlu: t('assistant.title'),
     subtitlu: t('assistant.subtitle'),

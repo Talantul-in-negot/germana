@@ -4,6 +4,7 @@ import {
   type AchievementDef, type AchievementStats, type StreakUpdate,
 } from '../core/gamification'
 import { uid } from '../core/id'
+import { statRaspunsuri, type Eveniment } from '../lib/statistici'
 import type { LessonMode, LessonResultItem } from '../core/lesson'
 import { applyPersonAnswer, applySkillAnswer, dayKey, dueNow, effectiveLevel, requiredSkills } from '../core/srs'
 import type { Level, Profile, SessionLog, TestExtra, TestResult, TestWordResult, Word } from '../core/types'
@@ -77,6 +78,13 @@ export async function computeAchievementStats(profile: Profile): Promise<Achieve
 }
 
 export async function finishLesson(input: FinishInput): Promise<FinishOutput> {
+  const jurnal: Eveniment[] = []
+  const out = await finishLessonDb(input, jurnal)
+  statRaspunsuri(jurnal)
+  return out
+}
+
+async function finishLessonDb(input: FinishInput, jurnal: Eveniment[]): Promise<FinishOutput> {
   return db.transaction('rw', [db.progress, db.profiles, db.sessions, db.achievements, db.words, db.decks], async () => {
     const profile = (await db.profiles.get(input.profileId)) as Profile
     const wordIds = [...new Set(input.results.map((r) => r.wordId))]
@@ -92,6 +100,7 @@ export async function finishLesson(input: FinishInput): Promise<FinishOutput> {
     for (const r of input.results) {
       let cur = progressOrNew(state, input.profileId, r.wordId)
       const word = words.get(r.wordId)
+      if (word) jurnal.push({ s: `Unitatea ${word.unitIndex + 1}`, ok: r.correct, q: word.term, c: word.translations[0] })
       if (word) cur = { ...cur, required: requiredSkills(word) }
       if (!firstLevel.has(r.wordId)) firstLevel.set(r.wordId, effectiveLevel(cur))
       for (const c of r.credits ?? [{ skill: 'meaning' as const, correct: r.correct }]) {
@@ -214,6 +223,20 @@ export function groupScores(words: readonly TestWordResult[]): { group: string; 
 
 /** Saves the attempt in the lesson's history; failed words come back in the next sessions. */
 export async function finishTest(input: FinishTestInput): Promise<TestResult> {
+  const out = await finishTestDb(input)
+  const jurnal: Eveniment[] = []
+  for (const w of input.words) {
+    const s = w.group || 'Test lecție'
+    if (w.deToRo) jurnal.push({ s, ok: w.deToRo.ok, q: w.term, c: w.deToRo.expected, a: w.deToRo.given })
+    if (w.roToDe) jurnal.push({ s, ok: w.roToDe.ok, q: `${w.term} · RO → DE`, c: w.roToDe.expected, a: w.roToDe.given })
+    if (w.context) jurnal.push({ s, ok: w.context.ok, q: `${w.term} · în propoziție`, c: w.context.expected, a: w.context.given })
+    if (w.persons?.length) jurnal.push({ s, ok: personsOk(w.persons), q: `${w.term} · cele 6 persoane`, c: w.persons.map((p) => p.expected).join(', '), a: w.persons.map((p) => p.given).join(', ') })
+  }
+  statRaspunsuri(jurnal)
+  return out
+}
+
+async function finishTestDb(input: FinishTestInput): Promise<TestResult> {
   return db.transaction('rw', [db.tests, db.progress], async () => {
     const { correct, total, score } = scoreTest(input.words, input.extras ?? [])
     const result: TestResult = {
