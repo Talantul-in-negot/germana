@@ -16,4 +16,12 @@ export function statPornire(): void {
 /** Se cheamă după ce datele sunt salvate, nu în tranzacție: un răspuns anulat nu intră în statistici. */
 export function statRaspunsuri(lista: readonly Eveniment[]): void {
   try { const s = comun(); if (s) for (const ev of lista) s.log(APP, { e: ETICHETA, ...ev }) } catch { /* statisticile sunt opționale */ }
+  // lecție sau test încheiat cu cel puțin 80% corecte (din minimum 5 răspunsuri): realizare
+  if (lista.length >= 5 && lista.filter((x) => x.ok).length / lista.length >= 0.8) bucurie()
 }
+
+/** Realizare: robotul sare și se învârte (evenimentul e ascultat de robotul comun). */
+export function bucurie() {
+  try { document.dispatchEvent(new CustomEvent('robotel:bucurie')) } catch { /* robotul e opțional */ }
+}
+
