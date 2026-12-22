@@ -13,6 +13,7 @@ import {
 import { shuffle } from '../../core/id'
 import type { Gender } from '../../core/types'
 import { t, type Key } from '../../i18n'
+import { isExerciseKey } from '../../lib/keys'
 import { listen, sttSupported, type SpeechLang } from '../../lib/speech'
 import { GENDER_BG, KeyBar, Term, useGenderColors } from '../Term'
 
@@ -62,6 +63,7 @@ export function ChoiceView({ ex, locked, outcome, onReady, say, sayParts }: Exer
   useEffect(() => {
     if (locked) return
     const h = (e: KeyboardEvent) => {
+      if (!isExerciseKey(e)) return
       const n = Number(e.key)
       if (n >= 1 && n <= ex.options.length) setSel(n - 1)
     }
@@ -285,6 +287,7 @@ export function ArticleView({ ex, locked, outcome, onSubmit, say }: ExerciseProp
   useEffect(() => {
     if (locked) return
     const h = (e: KeyboardEvent) => {
+      if (!isExerciseKey(e)) return
       const g = ({ d: 'der', r: 'die', a: 'das' } as Record<string, Gender>)[e.key.toLowerCase()]
       if (g) pick(g)
     }

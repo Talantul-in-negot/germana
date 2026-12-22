@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { answer, norm, suggestions, type AWord } from '../src/core/assistant'
+import { FAQS, answer, norm, suggestions, type AWord } from '../src/core/assistant'
+import { parseWordList, rowToInput } from '../src/core/parser'
+import { GERMAN_SEEDS } from '../src/data/seed'
 
 const w = (o: Partial<AWord> & Pick<AWord, 'term' | 'translations'>): AWord => ({ id: o.term, deckId: 'd1', deckName: 'Lektion', unitIndex: 0, ...o })
 const WORDS: AWord[] = [
@@ -11,6 +13,23 @@ const WORDS: AWord[] = [
 ]
 
 describe('assistant', () => {
+  it('finds every seed word, also when its translation is a "stop word"', async () => {
+    const seed = GERMAN_SEEDS.flatMap((s) =>
+      parseWordList(s.text).rows.filter((r) => r.valid).map(rowToInput).map((x, i) => ({ ...x, id: `${s.key}-${i}`, deckId: s.key, deckName: s.name, unitIndex: 0, present: x.verb?.present, value: x.value })),
+    ) as unknown as AWord[]
+    const missed: string[] = []
+    const check = (q: string, id: string) => {
+      if (!answer(q, seed).some((b) => b.kind === 'word' && b.word.id === id)) missed.push(q)
+    }
+    for (const word of seed) {
+      check(`Ce înseamnă ${word.term}?`, word.id)
+      for (const tr of word.translations) check(`Cum se spune ${tr}?`, word.id)
+    }
+    expect(missed).toEqual([])
+  })
+  it('each app question opens its own answer', () => {
+    for (const f of FAQS) expect(answer(f.q, WORDS)[0], f.q).toMatchObject({ kind: 'faq', faq: { id: f.id } })
+  })
   it('norm strips diacritics and ß', () => {
     expect(norm('Größe, Mütter! știu')).toBe('grosse mutter stiu')
   })

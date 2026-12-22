@@ -73,25 +73,35 @@ export class LexiDB extends Dexie {
     this.version(5)
       .stores({})
       .upgrade(async (tx) => {
-        await tx.table('progress').toCollection().modify((p: Record<string, unknown>) => {
-          delete p.conj
-        })
+        await dropConjDates(tx.table('progress'))
       })
     // v6: the numbers lesson is "Lektion 1" (it used to be an unnumbered lesson 0).
     this.version(6)
       .stores({})
       .upgrade(async (tx) => {
-        await tx.table('decks').toCollection().modify((d: Deck) => {
-          if (d.name === 'Zahlen 0–40') {
-            d.name = 'Lektion 1 – Zahlen 0–40'
-            d.lesson = 1
-          }
-        })
+        await renameNumbersDeck(tx.table('decks'))
       })
   }
 }
 
-const DEMO_DECK = 'Lektion 1 – Erste Wörter'
+/** v5 upgrade, also applied to restored backups. */
+export async function dropConjDates(progress: Table): Promise<void> {
+  await progress.toCollection().modify((p: Record<string, unknown>) => {
+    delete p.conj
+  })
+}
+
+/** v6 upgrade, also applied to restored backups. */
+export async function renameNumbersDeck(decks: Table): Promise<void> {
+  await decks.toCollection().modify((d: Deck) => {
+    if (d.name === 'Zahlen 0–40') {
+      d.name = 'Lektion 1 – Zahlen 0–40'
+      d.lesson = 1
+    }
+  })
+}
+
+export const DEMO_DECK = 'Lektion 1 – Erste Wörter'
 /** Shipped lessons -> the only tag that marks words the learner supplied (null = keep all words). */
 const SEED_KEEP_TAG: Record<string, string | null> = {
   'Lektion 2 – W-Fragen': null,

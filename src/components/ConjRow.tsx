@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { PERSONS, checkForm, type ConjItem } from '../core/conjugation'
 import type { Word } from '../core/types'
 import { t } from '../i18n'
+import { isExerciseKey } from '../lib/keys'
 import { ConjCard, FormText } from './ConjCard'
 import { KeyBar } from './Term'
 import type { Verdict } from './useReactionMood'
@@ -39,7 +40,7 @@ export function ConjRow({
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.repeat) return
+      if (e.key !== 'Enter' || e.repeat || !isExerciseKey(e)) return
       if (result !== null) onDone(result, value)
       else if (value.trim()) setResult(checkForm(value, item.answer))
     }

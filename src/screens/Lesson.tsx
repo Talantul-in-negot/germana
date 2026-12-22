@@ -24,6 +24,7 @@ import { progressMap, updateProfile } from '../data/repo'
 import { finishLesson, type FinishOutput } from '../data/service'
 import type { Word } from '../core/types'
 import { t } from '../i18n'
+import { isExerciseKey } from '../lib/keys'
 import { playSfx } from '../lib/sound'
 import { langFor, speak, speakWithBeep, sttSupported, type SpeechLang } from '../lib/speech'
 import Summary from './Summary'
@@ -186,7 +187,7 @@ export default function Lesson() {
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.repeat) return
+      if (e.key !== 'Enter' || e.repeat || !isExerciseKey(e)) return
       if (phase === 'feedback') next()
       else if (phase === 'answering' && checkRef.current) check()
     }

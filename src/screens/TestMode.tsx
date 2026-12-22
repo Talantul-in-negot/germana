@@ -20,6 +20,7 @@ import { useProfile } from '../data/profile-context'
 import { testsFor } from '../data/repo'
 import { finishTest, groupScores, VERIFIED_AT } from '../data/service'
 import { t, type Key } from '../i18n'
+import { isExerciseKey } from '../lib/keys'
 
 type Dir = 'deToRo' | 'roToDe' | 'context'
 interface Item {
@@ -222,7 +223,7 @@ export default function TestMode() {
   useEffect(() => {
     if (phase !== 'running') return
     const h = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' && !e.repeat && checkRef.current) next()
+      if (e.key === 'Enter' && !e.repeat && isExerciseKey(e) && checkRef.current) next()
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)

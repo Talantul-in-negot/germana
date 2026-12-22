@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { seededRng } from '../src/core/id'
 import { current, planLesson, selectLessonWords, submitResult, type LessonResultItem } from '../src/core/lesson'
 import { exportAll, importAll, validateBackup, wipeAll } from '../src/data/backup'
@@ -139,6 +139,49 @@ describe('backup', () => {
       expect(after[k]).toEqual(before[k])
     }
     expect((await progressMap(profile.id)).size).toBe(1)
+  })
+
+  it('brings an old backup up to date on restore', async () => {
+    await ensureSeed()
+    const old = JSON.parse(JSON.stringify(await exportAll()))
+    delete old.dbVersion
+    old.exportedAt = Date.parse('2026-11-01T00:00:00Z')
+    const zahlen = old.decks.find((d: { name: string }) => d.name.includes('Zahlen'))
+    zahlen.name = 'Zahlen 0–40'
+    delete zahlen.lesson
+    old.decks.push({ id: 'demo', name: 'Lektion 1 – Erste Wörter', createdAt: 1, l1: 'Romanian', l2: 'German' })
+    old.words[0].example = 'Ein Beispiel.'
+    await importAll(old)
+    const decks = await db.decks.toArray()
+    expect(decks.map((d) => d.name)).not.toContain('Lektion 1 – Erste Wörter')
+    expect(decks.find((d) => d.name.includes('Zahlen'))).toMatchObject({ name: 'Lektion 1 – Zahlen 0–40', lesson: 1 })
+    expect((await db.words.toArray()).some((w) => w.example)).toBe(false)
+  })
+
+  it('keeps example sentences when the backup is from a current app', async () => {
+    await ensureSeed()
+    const w = (await db.words.toCollection().first())!
+    await db.words.update(w.id, { example: 'Ein Satz von mir.' })
+    const file = JSON.parse(JSON.stringify(await exportAll()))
+    expect(file.dbVersion).toBe(db.verno)
+    await importAll(file)
+    expect((await db.words.get(w.id))!.example).toBe('Ein Satz von mir.')
+  })
+
+  it('names the lesson in the statistics sections', async () => {
+    await ensureSeed()
+    const profile = (await db.profiles.toCollection().first())!
+    const deck = (await db.decks.toArray()).find((d) => d.name.includes('Zahlen'))!
+    const w = (await db.words.where('deckId').equals(deck.id).first())!
+    const sections: string[] = []
+    vi.stubGlobal('window', { Statistici: { log: (_app: string, ev: { s: string }) => sections.push(ev.s) } })
+    const now = Date.now()
+    await finishLesson({
+      profileId: profile.id, deckId: deck.id, sessionId: 's-stat', startedAt: now - 1000, now, mode: 'unit', heartsLost: 0,
+      results: [{ wordId: w.id, type: 'mc_l2_l1', correct: true }],
+    })
+    vi.unstubAllGlobals()
+    expect(sections).toEqual([`Lektion 1 – Zahlen 0–40 · Unitatea ${w.unitIndex + 1}`])
   })
 
   it('rejects invalid files', () => {

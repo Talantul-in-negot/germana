@@ -15,6 +15,7 @@ import { db } from '../data/db'
 import { useProfile } from '../data/profile-context'
 import { finishLesson, type FinishOutput } from '../data/service'
 import { t } from '../i18n'
+import { isExerciseKey } from '../lib/keys'
 import { playSfx } from '../lib/sound'
 import { langFor, speak, type SpeechLang } from '../lib/speech'
 import Summary from './Summary'
@@ -133,7 +134,7 @@ export default function Drill() {
   useEffect(() => {
     if (phase !== 'running') return
     const h = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.repeat) return
+      if (e.key !== 'Enter' || e.repeat || !isExerciseKey(e)) return
       if (outcome) next()
       else if (checkRef.current) check()
     }

@@ -77,6 +77,9 @@ export async function computeAchievementStats(profile: Profile): Promise<Achieve
   }
 }
 
+/** Statistics section: without the lesson name, "Unitatea 1" of every lesson would be counted together. */
+const section = (deck: string | undefined, part: string): string => (deck ? `${deck} · ${part}` : part)
+
 export async function finishLesson(input: FinishInput): Promise<FinishOutput> {
   const jurnal: Eveniment[] = []
   const out = await finishLessonDb(input, jurnal)
@@ -89,6 +92,7 @@ async function finishLessonDb(input: FinishInput, jurnal: Eveniment[]): Promise<
     const profile = (await db.profiles.get(input.profileId)) as Profile
     const wordIds = [...new Set(input.results.map((r) => r.wordId))]
     const words = new Map((await db.words.bulkGet(wordIds)).filter((w): w is Word => !!w).map((w) => [w.id, w]))
+    const deckName = (await db.decks.get(input.deckId))?.name
     const existing = new Map(
       (await db.progress.bulkGet(wordIds.map((w) => [input.profileId, w] as [string, string])))
         .filter((p): p is NonNullable<typeof p> => !!p)
@@ -100,7 +104,7 @@ async function finishLessonDb(input: FinishInput, jurnal: Eveniment[]): Promise<
     for (const r of input.results) {
       let cur = progressOrNew(state, input.profileId, r.wordId)
       const word = words.get(r.wordId)
-      if (word) jurnal.push({ s: `Unitatea ${word.unitIndex + 1}`, ok: r.correct, q: word.term, c: word.translations[0] })
+      if (word) jurnal.push({ s: section(deckName, `Unitatea ${word.unitIndex + 1}`), ok: r.correct, q: word.term, c: word.translations[0] })
       if (word) cur = { ...cur, required: requiredSkills(word) }
       if (!firstLevel.has(r.wordId)) firstLevel.set(r.wordId, effectiveLevel(cur))
       for (const c of r.credits ?? [{ skill: 'meaning' as const, correct: r.correct }]) {
@@ -224,9 +228,10 @@ export function groupScores(words: readonly TestWordResult[]): { group: string; 
 /** Saves the attempt in the lesson's history; failed words come back in the next sessions. */
 export async function finishTest(input: FinishTestInput): Promise<TestResult> {
   const out = await finishTestDb(input)
+  const deckName = (await db.decks.get(input.deckId))?.name
   const jurnal: Eveniment[] = []
   for (const w of input.words) {
-    const s = w.group || 'Test lecție'
+    const s = section(deckName, w.group || 'Test')
     if (w.deToRo) jurnal.push({ s, ok: w.deToRo.ok, q: w.term, c: w.deToRo.expected, a: w.deToRo.given })
     if (w.roToDe) jurnal.push({ s, ok: w.roToDe.ok, q: `${w.term} · RO → DE`, c: w.roToDe.expected, a: w.roToDe.given })
     if (w.context) jurnal.push({ s, ok: w.context.ok, q: `${w.term} · în propoziție`, c: w.context.expected, a: w.context.given })

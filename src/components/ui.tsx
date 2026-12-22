@@ -91,7 +91,7 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
       {open && (
         <motion.div className="fixed inset-0 z-40 flex items-end justify-center bg-[#3a2a1e]/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
           <motion.div
-            className="w-full max-w-lg rounded-t-[2rem] bg-paper p-5 pb-8 shadow-soft" initial={{ y: 300 }} animate={{ y: 0 }} exit={{ y: 300 }}
+            role="dialog" aria-modal="true" className="w-full max-w-lg rounded-t-[2rem] bg-paper p-5 pb-8 shadow-soft" initial={{ y: 300 }} animate={{ y: 0 }} exit={{ y: 300 }}
             transition={{ type: 'spring', damping: 26, stiffness: 300 }} onClick={(e) => e.stopPropagation()}
           >
             {children}
