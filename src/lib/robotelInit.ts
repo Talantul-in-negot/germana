@@ -123,6 +123,11 @@ export function startRobotel(): void {
     placeholder: t('assistant.placeholder'),
     nota: t('assistant.note'),
     salut: t('assistant.greet'),
+    aplicatiaIntai: true, // „bună ziua” și „mulțumesc” sunt și cuvinte din lecții: întâi traducerea, apoi răspunsul comun
+    app: 'germana',
+    pot: t('assistant.can'),
+    progres: t('assistant.moveProgress'),
+    pasi: () => [{ rang: 4, text: t('assistant.nextLesson'), buton: t('assistant.goLesson'), mergi: () => { window.location.hash = '#/' } }],
     sugestii: () => suggestions(words, DECK_ROUTE.exec(path())?.[1] ?? activeDeck),
     raspunde: (q: string) => {
       let blocks = answer(q, words, q.startsWith('💡') ? tip++ : 0)
