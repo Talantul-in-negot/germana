@@ -137,7 +137,6 @@ export function startRobotel(): void {
     pot: t('assistant.can'),
     progres: t('assistant.moveProgress'),
     pasi: () => [{ rang: 4, text: t('assistant.nextLesson'), buton: t('assistant.goLesson'), mergi: () => { window.location.hash = '#/' } }],
-    voce: false, // o voce românească ar citi greșit cuvintele germane; pronunția e în lecții
     planLectie: 'învață cuvintele',
     seturi: () => {
       const started = new Set(words.filter((w) => learned.has(w.id)).map((w) => w.deckId))
