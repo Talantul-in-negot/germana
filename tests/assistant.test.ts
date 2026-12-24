@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FAQS, answer, norm, suggestions, type AWord } from '../src/core/assistant'
+import { FAQS, answer, examples, norm, practiceRoute, suggestions, type AWord } from '../src/core/assistant'
 import { parseWordList, rowToInput } from '../src/core/parser'
 import { GERMAN_SEEDS } from '../src/data/seed'
 
@@ -63,5 +63,18 @@ describe('assistant', () => {
     expect(chips.some((c) => c.startsWith('Ce înseamnă'))).toBe(true)
     expect(chips.some((c) => c.includes('conjugă gehen'))).toBe(true)
     expect(chips.length).toBeLessThanOrEqual(5)
+  })
+})
+
+describe('follow-up about a word', () => {
+  it('gives its own sentences with their translations, otherwise the forms we know', () => {
+    expect(examples(w({ term: 'das Haus', translations: ['casa'], example: 'Das Haus ist groß. // Ich gehe nach Hause.', exampleRo: ['Casa e mare.'] }))).toEqual(['Das Haus ist groß. (Casa e mare.)', 'Ich gehe nach Hause.'])
+    expect(examples(WORDS[2] as AWord)).toEqual(['ich gehe, du gehst', 'er / sie / es geht, wir gehen'])
+    expect(examples(WORDS[0] as AWord)).toEqual(['das Haus → die Häuser'])
+    expect(examples(w({ term: 'heute', translations: ['azi'] }))).toEqual([])
+  })
+  it('practises a verb in the conjugation screen and any other word in its lesson', () => {
+    expect(practiceRoute(WORDS[2] as AWord)).toBe('/conj/d1/gehen')
+    expect(practiceRoute(w({ term: 'heute', translations: ['azi'], unitIndex: 2 }))).toBe('/lesson/d1?mode=unit&unit=2')
   })
 })

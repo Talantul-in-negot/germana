@@ -1,6 +1,6 @@
 import { liveQuery } from 'dexie'
 import { PERSONS } from '../core/conjugation'
-import { answer, didYouMean, suggestions, toAWord, type AWord, type Block } from '../core/assistant'
+import { answer, didYouMean, examples, practiceRoute, suggestions, toAWord, type AWord, type Block } from '../core/assistant'
 import { db } from '../data/db'
 import { setMeta } from '../data/repo'
 import { t } from '../i18n'
@@ -125,6 +125,7 @@ export function startRobotel(): void {
     salut: t('assistant.greet'),
     aplicatiaIntai: true, // „bună ziua” și „mulțumesc” sunt și cuvinte din lecții: întâi traducerea, apoi răspunsul comun
     app: 'germana',
+    teme: true, // după un cuvânt: „dă-mi un exemplu”, „dă-mi un exercițiu”
     pot: t('assistant.can'),
     progres: t('assistant.moveProgress'),
     pasi: () => [{ rang: 4, text: t('assistant.nextLesson'), buton: t('assistant.goLesson'), mergi: () => { window.location.hash = '#/' } }],
@@ -139,7 +140,13 @@ export function startRobotel(): void {
         if (maybe.length) blocks = [{ kind: 'maybe', suggestions: maybe }]
         gasit = false
       }
-      return { noduri: nodes(R, blocks), gasit }
+      const first = blocks[0]
+      const word = gasit && first?.kind === 'word' ? first.word : null
+      const tema = word && {
+        nume: word.term, text: '', exemple: examples(word),
+        exercitiu: { buton: t('assistant.practise'), mergi: () => { window.location.hash = '#' + practiceRoute(word) } },
+      }
+      return { noduri: nodes(R, blocks), gasit, tema }
     },
   })
 

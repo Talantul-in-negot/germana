@@ -22,6 +22,7 @@ export const ro = {
   'assistant.note': 'Răspunsurile vin din cuvintele din aplicație. Nu e inteligență artificială.',
   'assistant.goLesson': 'Du-mă la lecție',
   'assistant.practiseVerb': 'Exersează verbul',
+  'assistant.practise': '✏️ Exersează cuvântul',
 
   'common.cancel': 'Anulează',
   'common.save': 'Salvează',

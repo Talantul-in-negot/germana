@@ -16,6 +16,9 @@ export interface AWord {
   value?: number | undefined
   /** index of the matching unit inside its deck */
   unitIndex: number
+  /** propozițiile cuvântului (separate cu „ // ”) și traducerile lor, în aceeași ordine */
+  example?: string | undefined
+  exampleRo?: readonly string[] | undefined
 }
 
 export interface Faq {
@@ -37,8 +40,23 @@ export function toAWord(w: Word, deckName: string): AWord {
   return {
     id: w.id, deckId: w.deckId, deckName, term: w.term, translations: w.translations, gender: w.gender, plural: w.plural,
     present: w.verb?.present, value: w.value, unitIndex: w.unitIndex,
+    example: w.example, exampleRo: w.exampleRo,
   }
 }
+
+/** „Dă-mi un exemplu” despre un cuvânt: propozițiile lui; fără ele, cuvântul în formele pe care le știm. */
+export function examples(w: AWord): string[] {
+  const own = (w.example ?? '').split(' // ').map((s) => s.trim()).filter(Boolean)
+  if (own.length > 0) return own.map((s, i) => (w.exampleRo?.[i] ? `${s} (${w.exampleRo[i]})` : s))
+  const [ich, du, er, wir] = w.present ?? []
+  if (ich && du && er && wir) return [`ich ${ich}, du ${du}`, `er / sie / es ${er}, wir ${wir}`]
+  // fără propoziții inventate: unele cuvinte (das Wasser) nu merg cu „ein”
+  return w.plural ? [`${w.term} → die ${w.plural.replace(ART, '')}`] : []
+}
+
+/** Unde se exersează un cuvânt: verbul la conjugare, restul în lecția lui. */
+export const practiceRoute = (w: AWord): string =>
+  w.present && w.present.length === 6 ? `/conj/${w.deckId}/${w.id}` : `/lesson/${w.deckId}?mode=unit&unit=${w.unitIndex}`
 
 /** lower-case, no diacritics, ß→ss, only [a-z0-9 ] */
 export function norm(s: string): string {
