@@ -1,6 +1,7 @@
 import { liveQuery } from 'dexie'
 import { PERSONS } from '../core/conjugation'
 import { answer, didYouMean, examples, practiceRoute, suggestions, toAWord, type AWord, type Block } from '../core/assistant'
+import { quizSets, type QuizSet } from '../core/robotQuiz'
 import { db } from '../data/db'
 import { setMeta } from '../data/repo'
 import { t } from '../i18n'
@@ -30,6 +31,8 @@ const path = () => window.location.hash.replace(/^#/, '') || '/' // HashRouter
 
 let words: AWord[] = []
 let activeDeck: string | undefined
+let sets: QuizSet[] = [] // lecțiile, ca seturi de întrebări pentru „Întreabă-mă tu” și planul de test
+let learned = new Set<string>() // cuvintele la care s-a lucrat deja
 let tip = Math.floor(Math.random() * 5)
 let corners = 0
 let started = false
@@ -59,7 +62,12 @@ function watchData() {
     const [decks, rows] = await Promise.all([db.decks.toArray(), db.words.toArray()])
     const names = new Map(decks.map((d) => [d.id, d.name]))
     return rows.map((w) => toAWord(w, names.get(w.deckId) ?? ''))
-  }).subscribe({ next: (r) => (words = r), error: () => undefined })
+  }).subscribe({ next: (r) => { words = r; sets = quizSets(r) }, error: () => undefined })
+  liveQuery(async () => {
+    const active = (await db.meta.get('activeProfileId'))?.value
+    const rows = await db.progress.toArray()
+    return new Set(rows.filter((p) => !active || p.profileId === active).map((p) => p.wordId))
+  }).subscribe({ next: (r) => (learned = r), error: () => undefined })
   liveQuery(() => db.meta.get('activeDeckId')).subscribe({ next: (m) => (activeDeck = m?.value as string | undefined), error: () => undefined })
 }
 
@@ -129,6 +137,15 @@ export function startRobotel(): void {
     pot: t('assistant.can'),
     progres: t('assistant.moveProgress'),
     pasi: () => [{ rang: 4, text: t('assistant.nextLesson'), buton: t('assistant.goLesson'), mergi: () => { window.location.hash = '#/' } }],
+    voce: false, // o voce românească ar citi greșit cuvintele germane; pronunția e în lecții
+    planLectie: 'învață cuvintele',
+    seturi: () => {
+      const started = new Set(words.filter((w) => learned.has(w.id)).map((w) => w.deckId))
+      return sets.map((s) => ({
+        nume: s.nume, intrebari: s.intrebari, reguli: s.reguli, vazut: started.has(s.id) || s.id === activeDeck,
+        lectie: () => void setMeta('activeDeckId', s.id).then(() => { window.location.hash = '#/' }),
+      }))
+    },
     sugestii: () => suggestions(words, DECK_ROUTE.exec(path())?.[1] ?? activeDeck),
     raspunde: (q: string) => {
       let blocks = answer(q, words, q.startsWith('💡') ? tip++ : 0)

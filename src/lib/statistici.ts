@@ -3,14 +3,15 @@
 export interface Eveniment { e?: string; s?: string; ok: boolean; q?: string; c?: string; a?: string }
 interface Statistici {
   log(app: string, ev: Eveniment): void
-  start(cfg: { app: string; eticheta?: string; player?: boolean }): void
+  start(cfg: { app: string; eticheta?: string }): void
 }
 const APP = 'germana'
 const ETICHETA = 'Germană'
 const comun = (): Statistici | undefined => (window as unknown as { Statistici?: Statistici }).Statistici
 
+/** Răspunsurile la întrebările robotului (playerul comun) se scriu singure; lecțiile și testele trec prin `statRaspunsuri`. */
 export function statPornire(): void {
-  try { comun()?.start({ app: APP, eticheta: ETICHETA, player: false }) } catch { /* statisticile sunt opționale */ }
+  try { comun()?.start({ app: APP, eticheta: ETICHETA }) } catch { /* statisticile sunt opționale */ }
 }
 
 /** Se cheamă după ce datele sunt salvate, nu în tranzacție: un răspuns anulat nu intră în statistici. */
