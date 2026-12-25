@@ -71,14 +71,16 @@ function watchData() {
   liveQuery(() => db.meta.get('activeDeckId')).subscribe({ next: (m) => (activeDeck = m?.value as string | undefined), error: () => undefined })
 }
 
-// motorul și three.js ajung în cache odată cu primul drum prin service worker: robotul merge apoi și fără internet
+// motorul și three.js ajung în cache odată cu primul drum prin service worker: robotul merge apoi și fără internet.
+// Pe telefon three.js (600 KB) nu se aduce din timp: motorul îl cere abia când se deschide robotul; fără el rămâne robotul desenat
 function warmCache() {
   const src = document.querySelector<HTMLScriptElement>('script[src*="robotel.v2.js"]')?.src
   const sw = navigator.serviceWorker
   if (!src || !sw) return
-  const fetchBoth = () => void Promise.all([fetch(src), fetch(src.replace(/[^/]*$/, '') + 'vendor/three.r128.min.js')]).catch(() => undefined)
+  const files = window.matchMedia?.('(pointer: coarse)').matches ? [src] : [src, src.replace(/[^/]*$/, '') + 'vendor/three.r128.min.js']
+  const fetchAll = () => void Promise.all(files.map((f) => fetch(f))).catch(() => undefined)
   // la prima vizită pagina nu e încă controlată de service worker: cererile trebuie să treacă prin el ca să intre în cache
-  void sw.ready.then(() => (sw.controller ? fetchBoth() : sw.addEventListener('controllerchange', fetchBoth, { once: true })))
+  void sw.ready.then(() => (sw.controller ? fetchAll() : sw.addEventListener('controllerchange', fetchAll, { once: true })))
 }
 
 function nodes(R: Motor, blocks: Block[]): HTMLElement[] {
